@@ -1,0 +1,14 @@
+services:
+  gateway:
+    build: ./gateway
+    ports:
+      - "8000:8000"  # Expose Gateway to localhost
+    environment:
+      - ML_SERVICE_URL=http://ml_service:5000/predict
+    depends_on:
+      - ml_service
+
+  ml_service:
+    build: ./ml_service
+    expose:
+      - "5000"       # Only accessible by other containers

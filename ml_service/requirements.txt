@@ -1,0 +1,6 @@
+fastapi
+uvicorn
+huggingface_hub
+numpy
+# Use tflite-runtime for a smaller image, or tensorflow for full support
+tensorflow-cpu

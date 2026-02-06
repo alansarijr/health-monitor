@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Sensor Feed</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary: #0f172a;       /* Navy Blue */
+            --bg-body: #f8fafc;       /* Very Light Grey */
+            --bg-card: #ffffff;
+            --border: #e2e8f0;
+            --accent: #2563eb;
+            --success: #10b981;
+            --text-muted: #64748b;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-body);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1000px;
+            padding: 20px;
+        }
+
+        .header-status {
+            text-align: center;
+            margin-bottom: 40px;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: #cbd5e1; /* Default grey */
+            transition: background-color 0.3s;
+        }
+
+        /* THE GRID */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 24px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.05);
+        }
+
+        .card-label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card-value {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: var(--primary);
+            letter-spacing: -0.02em;
+        }
+
+        .card-unit {
+            font-size: 1rem;
+            font-weight: 500;
+            color: var(--text-muted);
+            margin-left: 4px;
+        }
+
+        /* Prediction Card Styling */
+        .card.prediction {
+            border: 2px solid var(--accent);
+            background: #eff6ff; /* Light Blue Tint */
+            grid-column: 1 / -1; /* Spans full width on small screens */
+        }
+        
+        .card.prediction .card-label { color: var(--accent); }
+        .card.prediction .card-value { color: var(--accent); }
+        
+        @media (min-width: 768px) {
+            /* On larger screens, make prediction span 2 columns or fit nicely */
+            .card.prediction { grid-column: span 2; } 
+            .cards-grid { grid-template-columns: repeat(4, 1fr); }
+            .card.prediction { grid-column: 2 / 4; margin-top: 20px; text-align: center; }
+            .card.prediction .card-label { justify-content: center; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header-status">
+            <div id="dot" class="status-dot"></div>
+            <span id="status-text">Connecting to Secure Gateway...</span>
+        </div>
+
+        <div class="cards-grid">
+            
+            <div class="card">
+                <div class="card-label">
+                    Heart Rate 
+                    <i class="fa-solid fa-heart-pulse"></i>
+                </div>
+                <div class="card-value">
+                    <span id="hr">--</span><span class="card-unit">BPM</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-label">
+                    SpO2 Level
+                    <i class="fa-solid fa-lungs"></i>
+                </div>
+                <div class="card-value">
+                    <span id="spo2">--</span><span class="card-unit">%</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-label">
+                    Skin Temp
+                    <i class="fa-solid fa-temperature-half"></i>
+                </div>
+                <div class="card-value">
+                    <span id="temp">--</span><span class="card-unit">°C</span>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-label">
+                    GSR Response
+                    <i class="fa-solid fa-bolt"></i>
+                </div>
+                <div class="card-value">
+                    <span id="gsr">--</span><span class="card-unit">µS</span>
+                </div>
+            </div>
+
+            <div class="card prediction">
+                <div class="card-label">
+                    AI Glucose Prediction
+                    <i class="fa-solid fa-brain"></i>
+                </div>
+                <div class="card-value">
+                    <span id="glucose">--</span><span class="card-unit">mg/dL</span>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const statusText = document.getElementById("status-text");
+        const dot = document.getElementById("dot");
+        let ws;
+
+        function connect() {
+            ws = new WebSocket("ws://localhost:8000/ws");
+
+            ws.onopen = () => {
+                statusText.innerText = "System Operational • Live Feed";
+                dot.style.backgroundColor = "#10b981"; // Green
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    const sensor = data.sensor_data;
+                    const ml = data.ml_analysis;
+
+                    if (sensor) {
+                        document.getElementById("hr").innerText = sensor.heart_rate;
+                        document.getElementById("spo2").innerText = sensor.spo2;
+                        document.getElementById("temp").innerText = sensor.skin_temperature;
+                        // Format GSR to 2 decimal places
+                        let gsrVal = typeof sensor.gsr === 'number' ? sensor.gsr.toFixed(2) : sensor.gsr;
+                        document.getElementById("gsr").innerText = gsrVal;
+                    }
+
+                    if (ml && ml.glucose_level) {
+                        document.getElementById("glucose").innerText = ml.glucose_level;
+                    }
+                } catch (e) { console.error("Data Error", e); }
+            };
+
+            ws.onclose = () => {
+                statusText.innerText = "Connection Lost • Reconnecting...";
+                dot.style.backgroundColor = "#ef4444"; // Red
+                setTimeout(connect, 3000);
+            };
+        }
+
+        connect();
+    </script>
+</body>
+</html>
